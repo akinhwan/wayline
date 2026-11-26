@@ -1,0 +1,1391 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101713">
+  <meta name="description" content="A two-player strategy game of marker placement, route proofs, and challenges.">
+  <title>Wayline — A routing duel</title>
+  <link rel="icon" href="data:,">
+  <style>
+:root {
+  color-scheme: dark;
+  --bg: #101612;
+  --panel: #171f19;
+  --line: #303d32;
+  --ink: #eff4e9;
+  --muted: #a9b6a8;
+  --quiet: #8ea08e;
+  --lime: #d6f982;
+  --teal: #8cddec;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { min-width: 320px; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 500 1rem/1.5 var(--sans);
+  background: radial-gradient(ellipse at 48% 0%, #24332180, transparent 58%), var(--bg);
+}
+button { font: inherit; color: inherit; }
+button:not(:disabled) { cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+p, h1, h2 { margin: 0; }
+.shell { width: min(1248px, calc(100% - 84px)); margin-inline: auto; }
+.masthead { border-bottom: 1px solid #2a352a; }
+.masthead-inner { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.masthead nav { display: flex; gap: 10px; }
+.wordmark { display: flex; align-items: center; gap: 11px; font-size: .88rem; font-weight: 800; letter-spacing: .21em; }
+.brand-icon { width: 29px; height: 29px; border: 1px solid #667d48; border-radius: 7px; position: relative; color: var(--lime); }
+.brand-icon::before, .brand-icon::after { content: ""; position: absolute; width: 4px; height: 4px; background: currentColor; border-radius: 50%; }
+.brand-icon::before { left: 6px; bottom: 7px; }
+.brand-icon::after { right: 6px; top: 7px; }
+.brand-icon i { position: absolute; left: 8px; top: 8px; width: 12px; height: 11px; border-left: 1px solid currentColor; border-top: 1px solid currentColor; }
+.quiet {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--line); background: #18201a; min-height: 39px;
+  padding: 7px 12px; border-radius: 7px; color: #d2dccc; font-weight: 650; font-size: .875rem;
+}
+.quiet:hover:not(:disabled) { background: #28362a; border-color: #65735a; }
+.quiet:disabled, .primary-button:disabled { cursor: default; opacity: .46; }
+.question-icon { font-family: var(--mono); font-size: .7rem; border: 1px solid #768771; border-radius: 50%; width: 16px; height: 16px; line-height: 14px; }
+.reset-button span { font-size: 1.04rem; line-height: 1; }
+.hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px; padding: 36px 0 32px; }
+.eyebrow, .section-label, .board-label, .clock-caption, .match-format span {
+  font: 600 .875rem/1.3 var(--mono); letter-spacing: .065em;
+}
+.eyebrow { color: var(--lime); }
+.eyebrow i, .board-label i { display: inline-block; width: 7px; height: 7px; background: currentColor; margin-right: 5px; transform: rotate(45deg); }
+.hero h1 { font-size: clamp(3.9rem, 7.9vw, 6.6rem); line-height: .96; letter-spacing: -.065em; font-weight: 800; margin: 2px 0 11px -4px; }
+.hero h1 span { color: var(--lime); }
+.hero-copy > p:last-child { font-size: 1.025rem; color: var(--muted); }
+.match-format { border-left: 1px solid #536447; padding-left: 16px; min-width: 150px; margin-bottom: 4px; }
+.match-format span { display: block; color: var(--quiet); margin-bottom: 4px; }
+.match-format strong { font-size: 1.05rem; }
+
+.arena {
+  display: grid; grid-template-columns: minmax(176px, .82fr) minmax(0, 2fr) minmax(248px, 1.04fr);
+  gap: clamp(16px, 2vw, 30px); align-items: start; padding-bottom: 36px;
+}
+.match, .controls { border-top: 1px solid var(--line); padding-top: 14px; min-width: 0; }
+.section-label { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px 8px; color: #a6b49f; text-transform: uppercase; }
+.section-label h2 { font: inherit; color: #d5e1ce; }
+.section-label > span { font-size: .8rem; }
+.round-status { display: flex; align-items: center; gap: 8px; font-size: .8rem; }
+#mobile-clock { display: none; color: var(--lime); min-width: 4ch; text-align: right; }
+.scorecard { display: grid; gap: 8px; margin-top: 13px; }
+.player {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  gap: 10px; min-height: 74px; padding: 10px 11px; border: 1px solid var(--line);
+  border-radius: 9px; background: var(--panel);
+}
+.player.is-active { border-color: color-mix(in srgb, var(--player) 55%, var(--line)); background: color-mix(in srgb, var(--player) 7%, var(--panel)); }
+.player-icon { display: grid; place-items: center; color: var(--player); border: 1px solid color-mix(in srgb, var(--player) 40%, var(--panel)); background: color-mix(in srgb, var(--player) 10%, var(--panel)); border-radius: 8px; width: 34px; height: 34px; font-family: var(--mono); }
+.player-name { font-weight: 750; font-size: .96rem; }
+.player-state { color: var(--muted); line-height: 1.15; font-size: .82rem; }
+.player-score { font: 600 1.65rem/1 var(--mono); color: var(--player); }
+.field-notes { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 14px; }
+.field-notes ul { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 17px; }
+.field-notes li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 9px; color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.field-notes li b { color: var(--ink); font-weight: 700; }
+.note-icon { display: grid; place-items: center; border-radius: 5px; border: 1px solid var(--line); height: 27px; color: var(--muted); font: 600 .79rem/1 var(--mono); }
+.note-icon.lime { color: var(--lime); }
+
+.field {
+  position: relative; min-width: 0; padding: 17px 18px 14px;
+  border: 1px solid #4a5a45; border-radius: 13px;
+  background: linear-gradient(152deg, #263227, #19231c 69%);
+  box-shadow: 0 16px 55px #030a0770, inset 0 1px #81937732;
+}
+.board-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 3px 12px; }
+.board-header .eyebrow { font-size: .77rem; color: #aaba9f; }
+.board-header h2 { font-size: 1.6rem; font-weight: 750; letter-spacing: -.04em; line-height: 1.2; }
+.board-label { letter-spacing: 0; color: #cad8bf; background: #111a14; padding: 5px 8px; border: 1px solid #3a4b38; border-radius: 4px; }
+.board-label i { width: 5px; height: 5px; color: var(--lime); vertical-align: 2px; }
+.frame { position: relative; padding: 23px 12px 12px 25px; background: #111a14; border-radius: 8px; border: 1px solid #3b4a39; container-type: inline-size; }
+.corner { position: absolute; z-index: 4; width: 7px; height: 7px; border: solid #92ad6d; border-width: 0; pointer-events: none; }
+.corner.nw { top: -1px; left: -1px; border-width: 1px 0 0 1px; border-radius: 4px 0 0; }
+.corner.ne { top: -1px; right: -1px; border-width: 1px 1px 0 0; border-radius: 0 4px 0 0; }
+.corner.sw { bottom: -1px; left: -1px; border-width: 0 0 1px 1px; border-radius: 0 0 0 4px; }
+.corner.se { bottom: -1px; right: -1px; border-width: 0 1px 1px 0; border-radius: 0 0 4px; }
+.column-labels, .row-labels { display: grid; position: absolute; text-align: center; color: #9bae95; font: 600 .75rem/1 var(--mono); }
+.column-labels { left: 25px; right: 12px; top: 6px; grid-template-columns: repeat(var(--size, 8), 1fr); }
+.row-labels { top: 23px; bottom: 12px; left: 0; width: 25px; grid-template-rows: repeat(var(--size, 8), 1fr); align-items: center; }
+#board { display: grid; grid-template-columns: repeat(var(--size, 8), minmax(0, 1fr)); border: 1px solid #505f48; border-radius: 3px; }
+#board.is-proof { touch-action: none; }
+.cell {
+  position: relative; border: 0; padding: 0; display: grid; place-items: center; min-width: 0; aspect-ratio: 1;
+  background: #232f25; box-shadow: inset -1px -1px #39473a; -webkit-tap-highlight-color: transparent;
+  user-select: none; touch-action: inherit;
+}
+.cell.alternate { background: #253327; }
+.cell::before { content: ""; width: 3px; height: 3px; background: #4b5e49; border-radius: 50%; }
+.cell.is-closed {
+  background: repeating-linear-gradient(135deg, #080c0a 0 6px, #303630 6px 7px);
+  box-shadow: inset 0 0 0 1px #0a0f0b;
+}
+.cell.is-closed::after {
+  content: "×"; display: grid; place-items: center; width: 40%; aspect-ratio: 1;
+  background: #0e1410; border: 1px solid #3b473c; border-radius: 4px;
+  color: #879786; font: 700 clamp(.72rem, 2.8cqw, 1.04rem)/1 var(--mono);
+}
+.cell.is-closed::before, .cell.is-relay::before, .cell.has-marker::before { content: none; }
+.cell.is-relay { background: #2c3a24; }
+.cell[aria-disabled="true"] { cursor: default; }
+.cell[aria-disabled="false"]:hover, .cell:focus-visible { background-color: #435541; }
+.cell:focus-visible { outline: 2px solid var(--lime); outline-offset: -3px; z-index: 5; }
+.line-layer { pointer-events: none; position: absolute; z-index: 1; top: 24px; left: 26px; width: calc(100% - 40px); height: calc(100% - 38px); }
+.marker, .relay-mark {
+  z-index: 2; display: grid; place-items: center; pointer-events: none;
+  width: 66%; aspect-ratio: 1; border-radius: 26%; background: var(--piece); color: #172013;
+  font: 800 clamp(.63rem, calc(32cqw / var(--size, 8)), 1.23rem)/1 var(--mono);
+  box-shadow: inset 0 1px #ffffff8c, inset 0 -3px #0004, 0 3px 7px #0007;
+}
+.marker.fixed { border-radius: 50%; outline: 1px solid var(--piece); outline-offset: 3px; }
+.marker.draft, .marker.partner { border: 1px dashed var(--piece); color: var(--piece); background: #151e18; box-shadow: 0 2px 8px #0008; }
+.marker.origin { outline: 2px solid #fff; outline-offset: 3px; }
+.relay-mark {
+  width: 36%; transform: rotate(45deg); border-radius: 10%; background: #253224;
+  color: var(--lime); border: 1px solid #a4c96a; box-shadow: 0 0 13px #b5df6550;
+}
+.relay-mark::before { content: ""; width: 37%; aspect-ratio: 1; border-radius: 1px; background: var(--lime); }
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 18px; padding-top: 12px; color: #c0cfba; font-size: .875rem; }
+.legend:not(:has(span:not([hidden]))) { padding-top: 0; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.legend i { width: 11px; height: 11px; display: inline-block; }
+.legend-end { border-radius: 50%; border: 1px solid var(--teal); background: #8cddec33; }
+.legend-relay { transform: rotate(45deg); border: 1px solid var(--lime); background: #d6f98238; border-radius: 1px; }
+.legend-closed { border: 1px solid #71846a; background: repeating-linear-gradient(135deg, #080c0a 0 2px, #696f67 2px 3px); border-radius: 1px; }
+.legend-partner { border: 1px dashed var(--lime); background: #111a14; border-radius: 2px; }
+
+.turn-panel {
+  padding: 15px; border: 1px solid #46583b; border-radius: 10px;
+  background: radial-gradient(ellipse at top right, #33452b 0, transparent 80%), #1b261c;
+}
+.turn-title { color: #f2f7ec; font-size: clamp(1.4rem, 2.2vw, 1.9rem); line-height: 1.08; font-weight: 800; letter-spacing: -.045em; margin: 11px 0 6px; }
+.turn-hint, .tray-help { color: #bdcbb7; font-size: .93rem; line-height: 1.42; }
+.clock-block { margin-top: 15px; border-top: 1px solid #485741; padding: 12px 0 0; }
+.clock-caption { color: #b9c8b1; text-transform: uppercase; font-size: .78rem; }
+#clock { color: var(--lime); font: 600 clamp(2.15rem, 3.6vw, 3rem)/1.1 var(--mono); letter-spacing: -.065em; margin: 3px 0 8px; }
+.time-track { height: 3px; background: #3a4b35; border-radius: 3px; overflow: hidden; }
+#time-fill { height: 100%; background: var(--lime); transform-origin: left; }
+.clock-block.urgent #clock { color: var(--coral, #ff907a); }
+.clock-block.urgent #time-fill { background: #ff907a; }
+.primary-button {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  width: 100%; min-height: 45px; padding: 8px 12px; border: 1px solid var(--lime);
+  border-radius: 7px; background: var(--lime); color: #1b2713; font-weight: 800;
+  box-shadow: 0 3px 0 #789748; margin-top: 16px;
+}
+.primary-button:hover:not(:disabled) { background: #ebffb6; }
+.primary-button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #789748; }
+.map-setup { width: 100%; margin-top: 11px; }
+.reveal-panel { margin-top: 15px; padding: 13px 14px; border: 1px solid #506346; border-radius: 8px; background: #202d21; }
+.reveal-panel h2 { color: var(--lime); font-size: 1rem; }
+.reveal-panel p { margin-top: 3px; color: #d1ddcc; font-size: .91rem; }
+.reveal-panel button { margin-top: 9px; }
+#tray-section { margin-top: 23px; padding-block: 12px; border-block: 1px solid var(--line); }
+.tray { margin-top: 11px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.chip {
+  display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 59px; padding: 5px 2px;
+  border: 1px solid #37473a; border-radius: 7px; background: #1b261e; font: 700 .85rem/1.1 var(--mono);
+}
+.chip:hover:not([aria-disabled="true"]), .chip.selected { border-color: var(--piece); background: color-mix(in srgb, var(--piece) 11%, #1b261e); }
+.chip[aria-disabled="true"] { cursor: default; }
+.chip.spent .swatch, .chip.unavailable .swatch { opacity: .48; }
+.swatch { display: grid; place-items: center; min-width: 25px; min-height: 25px; border-radius: 6px; background: var(--piece); color: #172013; }
+.chip-count { display: flex; gap: 3px; align-items: center; min-height: 8px; color: var(--quiet); font-size: .73rem; }
+.chip-count i { width: 4px; height: 4px; border-radius: 50%; background: #5a6b58; }
+.chip-count i.available { background: var(--piece); }
+.tray-help { margin-top: 10px; }
+#secondary { display: grid; gap: 7px; margin-top: 10px; }
+.status {
+  grid-column: 1 / -1; margin: 0; position: fixed; z-index: 10; right: 25px; bottom: 20px;
+  max-width: min(430px, calc(100vw - 30px)); background: #223023; color: #edf7e5; border-radius: 8px;
+  box-shadow: 0 8px 35px #0008;
+}
+.status:not(:empty) { padding: 11px 15px; border: 1px solid #829770; }
+.status.error:not(:empty) { border-color: #e99b86; }
+dialog { width: min(540px, calc(100% - 28px)); border: 1px solid #526447; border-radius: 12px; color: var(--ink); background: #1b261d; padding: 22px; box-shadow: 0 10px 50px #0008; }
+dialog::backdrop { background: #070d09bb; backdrop-filter: blur(3px); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.dialog-head h2 { font-size: 1.7rem; letter-spacing: -.05em; }
+.close-button { min-width: 39px; font-size: 1.3rem; line-height: 1; }
+#dialog-body { color: #c9d5c3; }
+#dialog-body ol { padding-left: 20px; margin: 0; }
+#dialog-body li { padding-left: 4px; margin: 10px 0; }
+#dialog-body strong { color: var(--ink); }
+.dialog-actions { display: flex; justify-content: flex-end; align-items: baseline; gap: 8px; }
+.dialog-actions .primary-button { width: auto; min-width: 95px; }
+.map-dialog { width: min(760px, calc(100% - 28px)); }
+.map-library { padding: 0; margin: 0; border: 0; }
+.map-library legend { color: var(--ink); font-weight: 750; margin-bottom: 9px; }
+.map-library legend span { color: var(--muted); font-weight: 550; font-size: .86rem; margin-left: 5px; }
+.map-gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.map-choice {
+  position: relative; min-width: 0; display: grid; grid-template-columns: 37px minmax(0, 1fr);
+  align-items: center; gap: 8px; padding: 7px 8px; border: 1px solid #41513e; border-radius: 7px;
+  background: #18221a; cursor: pointer; line-height: 1.23;
+}
+.map-choice:hover { border-color: #819577; }
+.map-choice:has(input:checked) { border-color: var(--lime); background: #2d3a25; }
+.map-choice:has(input:focus-visible) { outline: 2px solid var(--lime); outline-offset: 2px; }
+.map-choice input { position: absolute; inset: 0; appearance: none; opacity: 0; margin: 0; cursor: pointer; }
+.map-choice b { color: var(--ink); font-size: .9rem; }
+.map-choice small, .rule-settings small { display: block; font-size: .8rem; color: var(--muted); padding-top: 2px; }
+.mini-map { display: grid; width: 37px; aspect-ratio: 1; grid-template-columns: repeat(var(--size), 1fr); gap: 1px; }
+.mini-map i { background: #75916d; border-radius: 1px; }
+.mini-map .mini-closed { background: #090f0b; }
+.map-choice:has(input:checked) .mini-map i:not(.mini-closed) { background: #cbe987; }
+.map-description { margin: 10px 0 12px; min-height: 2.8em; font-size: .95rem; }
+.rule-settings {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 15px;
+  border-top: 1px solid #41513e; padding: 12px 0 9px;
+}
+.rule-settings b { display: block; color: var(--ink); font-size: .96rem; }
+.relay-setting { display: flex; gap: 8px; align-items: flex-start; }
+.relay-setting input { accent-color: var(--lime); flex: none; width: 19px; height: 19px; margin: 2px 0 0; }
+.fixed-setting select {
+  width: 100%; padding: 6px 28px 6px 8px; margin-top: 4px; font: inherit; font-size: .88rem;
+  color: inherit; appearance: none; background: linear-gradient(45deg, transparent 50%, #a8ba9d 50%) right 14px center / 4px 4px no-repeat,
+    linear-gradient(135deg, #a8ba9d 50%, transparent 50%) right 10px center / 4px 4px no-repeat, #111a14;
+  border: 1px solid #54694d; border-radius: 5px;
+}
+.settings-summary { color: var(--lime); font-size: .88rem; }
+.settings-rotation { margin-top: 3px; color: var(--muted); font-size: .88rem; }
+
+@media (max-width: 1060px) {
+  .shell { width: calc(100% - 44px); }
+  .arena { grid-template-columns: minmax(150px, .7fr) minmax(0, 2fr) minmax(214px, .98fr); gap: 14px; }
+  .field { padding-inline: 11px; }
+  .player { gap: 7px; padding-inline: 8px; }
+  .player-icon { width: 29px; height: 29px; }
+}
+@media (max-width: 840px) {
+  .arena { grid-template-columns: minmax(0, 1fr) minmax(220px, .64fr); align-items: start; }
+  .match { grid-column: 1 / -1; padding: 0; border: 0; }
+  .scorecard { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 7px; }
+  .player { min-height: 52px; padding-inline: 10px; }
+  .field-notes { display: none; }
+  .controls { border: 0; padding: 0; }
+  .hero { padding: 28px 0 22px; }
+}
+@media (max-width: 570px) {
+  .shell { width: calc(100% - 24px); }
+  .masthead-inner { min-height: 58px; }
+  .masthead nav { gap: 5px; }
+  .masthead button { font-size: .79rem; padding-inline: 7px; gap: 4px; }
+  .wordmark { font-size: .75rem; gap: 6px; letter-spacing: .11em; }
+  .brand-icon { width: 26px; height: 26px; }
+  .brand-icon i { width: 9px; height: 8px; }
+  .hero h1 { font-size: clamp(3.7rem, 15vw, 5.1rem); margin-left: -2px; }
+  .hero-copy > p:last-child { font-size: .94rem; }
+  .match-format { display: none; }
+  .arena { display: flex; flex-direction: column; gap: 13px; }
+  .arena > :not(.status) { width: 100%; }
+  .match:has(#mobile-clock:not([hidden])) {
+    position: sticky; top: 0; z-index: 7; padding: 8px 0;
+    background: var(--bg); box-shadow: 0 5px 12px #0e160e80;
+  }
+  #mobile-clock { display: inline; }
+  .field { padding: 11px 9px 8px; }
+  .board-header { padding-bottom: 8px; }
+  .board-header h2 { font-size: 1.32rem; }
+  .board-label { font-size: .78rem; }
+  .legend { gap: 5px 12px; font-size: .78rem; padding-top: 8px; }
+  .controls { display: grid; gap: 0; }
+  .turn-panel { padding: 12px; }
+  .turn-title { font-size: 1.55rem; }
+  #tray-section { margin-top: 14px; }
+  .tray { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .controls:has(#tray-label[data-proof]) .tray { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .chip { min-height: 47px; }
+  .status { right: 15px; bottom: 12px; }
+  .map-dialog { padding: 14px; }
+  .map-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .map-choice { gap: 6px; padding: 5px; }
+  .rule-settings { gap: 8px; }
+  .marker.fixed { outline-offset: 2px; }
+}
+</style>
+  
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="wordmark"><span class="brand-icon" aria-hidden="true"><i></i></span> WAYLINE</div>
+      <nav aria-label="Game controls">
+        <button class="quiet" id="open-rules" type="button"><span class="question-icon" aria-hidden="true">?</span> How to play</button>
+        <button class="quiet reset-button" id="reset" type="button"><span aria-hidden="true">↻</span> Reset match</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><i></i> TWO-PLAYER STRATEGY GAME</p>
+        <h1>Wayline<span>.</span></h1>
+        <p>Place markers, challenge your rival, and prove every pair can connect.</p>
+      </div>
+      <div class="match-format"><span>LOCAL PLAY</span><strong>Best of three</strong></div>
+    </div>
+
+    <div class="arena">
+      <aside class="match">
+        <div class="section-label"><h2>Match score</h2><div class="round-status"><span id="round-counter"></span><span id="mobile-clock" aria-hidden="true" hidden></span></div></div>
+        <div class="scorecard" id="scorecard"></div>
+        <section class="field-notes">
+          <div class="section-label"><h2>Route rules</h2></div>
+          <ul>
+            <li><span class="note-icon" aria-hidden="true">06</span><span><b>Six squares minimum</b><br>Count both markers.</span></li>
+            <li><span class="note-icon" aria-hidden="true">└</span><span><b>Keep routes separate</b><br>Move horizontally or vertically.</span></li>
+            <li id="relay-note"><span class="note-icon lime" aria-hidden="true">◆</span><span><b>Use the relay</b><br>The lime R route must pass through the relay square.</span></li>
+          </ul>
+        </section>
+      </aside>
+
+      <section class="field" aria-labelledby="map-name">
+        <header class="board-header">
+          <div><p class="eyebrow" id="map-size"></p><h2 id="map-name">Switchyard</h2></div>
+          <span id="board-label" class="board-label"><i></i> Route preview</span>
+        </header>
+        <div class="frame" id="frame">
+          <i class="corner nw"></i><i class="corner ne"></i><i class="corner sw"></i><i class="corner se"></i>
+          <div class="column-labels" id="column-labels" aria-hidden="true"></div>
+          <div class="row-labels" id="row-labels" aria-hidden="true"></div>
+          <canvas class="line-layer" id="lines" aria-hidden="true"></canvas>
+          <div id="board" role="group" aria-label="Routing grid"></div>
+        </div>
+        <div class="legend" aria-label="Grid legend">
+          <span id="fixed-legend"><i class="legend-end"></i> Fixed marker</span>
+          <span id="relay-legend"><i class="legend-relay"></i> Relay</span>
+          <span id="closed-legend"><i class="legend-closed"></i> Closed square</span>
+          <span id="partner-legend" hidden><i class="legend-partner"></i> Temporary partner</span>
+        </div>
+      </section>
+
+      <aside class="controls" aria-label="Turn controls">
+        <div class="turn-panel">
+          <div class="section-label"><h2 id="phase-label">Round setup</h2><span id="turn-label"></span></div>
+          <div class="turn-title" id="turn-title">Who goes first?</div>
+          <p class="turn-hint" id="turn-hint"></p>
+          <div class="clock-block" id="clock-block">
+            <div class="clock-caption" id="clock-caption"></div>
+            <div id="clock" role="timer" aria-labelledby="clock-caption"></div>
+            <div class="time-track" aria-hidden="true"><div id="time-fill"></div></div>
+          </div>
+          <button id="primary" class="primary-button" type="button">Toss coin</button>
+          <button id="map-setup" class="quiet map-setup" type="button">Maps &amp; rules</button>
+        </div>
+
+        <section id="reveal-panel" class="reveal-panel" aria-label="Proof review" hidden>
+          <h2>Proof review</h2>
+          <p id="reveal-status" role="status"></p>
+          <button id="reveal-action" class="quiet" type="button"></button>
+        </section>
+
+        <section id="tray-section">
+          <div class="section-label"><h2 id="tray-label">Marker supply</h2><span id="tray-count"></span></div>
+          <div id="tray" class="tray" aria-label="Markers"></div>
+          <p id="tray-help" class="tray-help"></p>
+        </section>
+        <div id="secondary"></div>
+      </aside>
+
+      <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
+    </div>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button class="quiet close-button" id="close-dialog" type="button" aria-label="Close">×</button></div>
+    <div id="dialog-body"></div>
+    <div class="dialog-actions" id="dialog-actions"></div>
+  </dialog>
+<script type="module">
+const SUPPLY = ['A', 'B', 'C', 'D', 'E', 'F', 'G']
+const FIXED_OPTIONS = {
+  map: 'Map defaults', none: 'None', x: 'X only', y: 'Y only', xy: 'X and Y',
+}
+const DEFAULT_SETUP = { mapIndex: 0, relay: true, fixed: 'map' }
+
+function coordinate(name, size) {
+  return (Number(name.slice(1)) - 1) * size + name.charCodeAt(0) - 65
+}
+
+function expandRoute(waypoints, size) {
+  const [start, ...ends] = waypoints.split(' ').map(name => coordinate(name, size))
+  const route = [start]
+  for (const end of ends) {
+    const start = route.at(-1)
+    const horizontal = Math.floor(start / size) === Math.floor(end / size)
+    if (start === end || (!horizontal && start % size !== end % size)) {
+      throw new Error('Map guide waypoints must form a straight segment.')
+    }
+    const stride = Math.sign(end - start) * (horizontal ? 1 : size)
+    for (let cell = start + stride; cell !== end + stride; cell += stride) route.push(cell)
+  }
+  return route
+}
+
+function createMap({ name, description, size, rows, blocks = [], relay, fixed, paths, pairs = 10 }) {
+  const closed = rows ? rows.join('').split('').flatMap((tile, cell) => tile === '#' ? [cell] : []) : blocks
+  return {
+    name, description, size, blocks: closed, relay: coordinate(relay, size), fixed, pairs,
+    guides: Object.fromEntries(Object.entries(paths).map(([color, path]) => [color, expandRoute(path, size)])),
+  }
+}
+
+const MAPS = [
+  createMap({ name: 'Switchyard', description: 'An open field with three scattered obstructions.',
+    size: 8, blocks: [4, 32, 55], relay: 'D4', fixed: 'x', pairs: 9,
+    paths: { R: 'B2 D2 D4 F4 F5', X: 'G2 G6 E6 E7', Y: 'A3 A1 D1' } }),
+  createMap({ name: 'Causeway', description: 'An offset wall funnels routes through the middle.',
+    size: 8, blocks: [11, 19, 35, 43, 51], relay: 'C4', fixed: 'x', pairs: 9,
+    paths: { R: 'A2 A4 E4 E5', X: 'G1 G6', Y: 'H6 H1' } }),
+  createMap({ name: 'Overpass', description: 'Small clusters reward routes that use the perimeter.',
+    size: 8, blocks: [10, 18, 21, 42, 45, 53], relay: 'E5', fixed: 'x', pairs: 9,
+    paths: { R: 'B8 E8 E5 G5', X: 'C1 H1', Y: 'F8 G8 G7 H7 H6 G6' } }),
+  createMap({ name: 'Open Court', description: 'A wide 9×9 grid where early markers determine the whole shape of play.',
+    size: 9, relay: 'D5', fixed: 'xy', paths: { R: 'B5 G5', X: 'B1 G1', Y: 'C9 H9' } }),
+  createMap({ name: 'Double Loop', description: 'Nested corridors with offset bridges between the loops.',
+    size: 11, relay: 'F3', fixed: 'y',
+    rows: [
+      '...........', '.#########.', '.#.......#.', '.#.##.##.#.', '...#...#.#.', '.#.#.#.#...',
+      '.#.#...#.#.', '.#.#####.#.', '.#.......#.', '.###.#####.', '...........',
+    ],
+    paths: { R: 'C3 H3', X: 'A1 A8', Y: 'I9 C9' } }),
+  createMap({ name: 'Switchback', description: 'A diagonal staircase with wide landings and a tapered foot.',
+    size: 11, relay: 'E8', fixed: 'x', pairs: 9,
+    rows: [
+      '######.....', '#####......', '#####......', '####.......', '###......##', '##......###',
+      '#......####', '.......####', '......#####', '.....######', '....#######',
+    ],
+    paths: { R: 'C8 F8 F6', X: 'F2 K2', Y: 'A11 A9 D9' } }),
+  createMap({ name: 'Split Basin', description: 'Two chambers and a pair of narrow passages to contest.',
+    size: 10, relay: 'B5', fixed: 'xy',
+    rows: ['..........', '..........', '...#......', '....#.....', '#..####..#',
+      '#..####..#', '.....#....', '......#...', '..........', '..........'],
+    paths: { R: 'B3 B8', X: 'H3 H8', Y: 'A10 F10' } }),
+  createMap({ name: 'Lockworks', description: 'Parallel lanes linked by narrow, staggered openings.',
+    size: 9, relay: 'E5', fixed: 'none', pairs: 8,
+    rows: ['.........', '.###.###.', '.........', '.##.#.##.', '.........',
+      '.##.#.##.', '.........', '.###.###.', '.........'],
+    paths: { R: 'A5 F5', X: 'B1 G1', Y: 'C9 H9' } }),
+  createMap({ name: 'Pinwheel', description: 'Four bent arms leave tempting shortcuts around the center.',
+    size: 9, relay: 'F5', fixed: 'y', pairs: 9,
+    rows: ['.....#...', '....##...', '..#......', '..#....##', '.........',
+      '##....#..', '......#..', '...##....', '...#.....'],
+    paths: { R: 'C5 H5', X: 'A1 D1 D3', Y: 'E9 I9 I8' } }),
+  createMap({ name: 'Archipelago', description: 'Four open islands linked by two causeways and two narrow straits.',
+    size: 10, relay: 'E3', fixed: 'none', pairs: 9,
+    rows: ['....##....', '....##....', '..........', '....##....', '##.####.##',
+      '##.####.##', '....##....', '..........', '....##....', '....##....'],
+    paths: { R: 'A3 F3', X: 'C5 C10', Y: 'H4 H9' } }),
+]
+
+function configureMap(setup, round = 0) {
+  const map = MAPS[(setup.mapIndex + round) % MAPS.length]
+  const fixed = setup.fixed === 'map' ? map.fixed : setup.fixed
+  const enabled = [setup.relay && 'R', fixed.includes('x') && 'X', fixed.includes('y') && 'Y'].filter(Boolean)
+  const guides = Object.fromEntries(enabled.map(color => [color, map.guides[color]]))
+  return {
+    ...map, guides, relay: setup.relay ? map.relay : null, fixed,
+    supply: SUPPLY.slice(0, map.pairs - enabled.length),
+  }
+}
+
+
+const MIN_PATH = 6
+const PLACE_MS = 180_000
+const PROOF_MS = 300_000
+const COLORS = {
+  A: ['Coral', '#ff907a'], B: ['Amber', '#ffc075'], C: ['Gold', '#f6df79'],
+  D: ['Jade', '#79e7ad'], E: ['Blue', '#91b3ff'], F: ['Lilac', '#c59af7'],
+  G: ['Rose', '#f69dce'], R: ['Lime', '#d6f982'], X: ['Glacier', '#8cddec'], Y: ['Ivory', '#f1e7c0'],
+}
+
+const rival = player => 1 - player
+const mapFor = state => state.map
+const adjacent = (a, b, size) =>
+  Math.abs(Math.floor(a / size) - Math.floor(b / size)) + Math.abs(a % size - b % size) === 1
+const supplyLeft = (state, color) =>
+  2 - state.marks.concat(state.draft).filter(mark => mark.color === color).length
+const quota = state => state.turn === 1 ? 1
+  : Math.min(2, state.map.supply.filter(color => state.marks.filter(mark => mark.color === color).length < 2).length)
+const proofColors = state => [...new Set(state.marks.map(mark => mark.color))]
+const endpoints = (state, color) =>
+  state.marks.concat(state.partners).filter(mark => mark.color === color)
+const validProof = state =>
+  state.phase === 'proof' && proofColors(state).every(color => state.routes[color])
+
+function roundState(round = 0, scores = [0, 0], starter = null, setup = DEFAULT_SETUP) {
+  const map = configureMap(setup, round)
+  const marks = Object.entries(map.guides).flatMap(([color, path]) =>
+    [path[0], path.at(-1)].map(cell => ({ cell, color, fixed: true })))
+  return {
+    round, scores, starter, marks, map, setup, turn: 0, active: null, phase: 'ready', deadline: null,
+    draft: [], partners: [], trail: [], routes: {}, outcome: null, proofType: null,
+  }
+}
+
+function point(state, winner, reason) {
+  const scores = state.scores.map((score, player) => score + Number(player === winner))
+  return {
+    ...state, scores, phase: scores[winner] === 2 ? 'matchOver' : 'roundOver',
+    outcome: { winner, reason }, deadline: null, draft: [], trail: [],
+  }
+}
+
+function proof(state, defender, type, now) {
+  return { ...state, active: defender, phase: 'proof', deadline: now + PROOF_MS, draft: [], proofType: type }
+}
+
+function routeStep(state, cell) {
+  const mark = state.marks.concat(state.partners).find(item => item.cell === cell)
+  const { trail } = state
+  if (!trail.length) {
+    if (!mark) throw new Error('Start at a marker, then trace through adjacent squares.')
+    if (endpoints(state, mark.color).length !== 2) {
+      throw new Error('Place a temporary partner for this marker first.')
+    }
+    const routes = { ...state.routes }
+    delete routes[mark.color]
+    return { ...state, routes, trail: [cell] }
+  }
+
+  if (cell === trail.at(-1)) return state
+  const earlier = trail.indexOf(cell)
+  if (earlier !== -1) return { ...state, trail: trail.slice(0, earlier + 1) }
+  if (!adjacent(trail.at(-1), cell, state.map.size)) throw new Error('Move one square horizontally or vertically.')
+  const { color } = state.marks.concat(state.partners).find(item => item.cell === trail[0])
+  const { blocks, relay } = mapFor(state)
+  if (blocks.includes(cell)) throw new Error('Routes must go around closed squares.')
+  if (cell === relay && color !== 'R') throw new Error('The relay square is reserved for the lime R route.')
+  if (Object.values(state.routes).some(path => path.includes(cell))) {
+    throw new Error('Routes cannot share a square.')
+  }
+  if (mark && mark.color !== color) throw new Error('Route around markers of other colors.')
+  const path = [...trail, cell]
+  if (!mark) return { ...state, trail: path }
+  if (path.length < MIN_PATH) throw new Error('Use at least six squares, counting both markers.')
+  if (color === 'R' && !path.includes(relay)) throw new Error('Take the lime R route through the relay square.')
+  return { ...state, trail: [], routes: { ...state.routes, [color]: path } }
+}
+
+function move(state, action, now = Date.now()) {
+  if (state.deadline !== null && now >= state.deadline) {
+    return point(state, rival(state.active), state.phase === 'proof' ? 'proofTimeout' : 'placementTimeout')
+  }
+
+  const { type, cell, color } = action
+  if (type === 'reset') return roundState(0, [0, 0], null, state.setup)
+  if (type === 'setup' && state.phase === 'ready' && state.round === 0) {
+    return roundState(0, [0, 0], null, action.setup)
+  }
+  if (type === 'start' && state.phase === 'ready') {
+    const starter = state.starter ?? action.player
+    return { ...state, starter, active: starter, turn: 1, phase: 'place', deadline: now + PLACE_MS }
+  }
+  if (type === 'next' && state.phase === 'roundOver') {
+    return roundState(state.round + 1, state.scores, rival(state.starter), state.setup)
+  }
+
+  if (state.phase === 'place') {
+    if (type === 'stage') {
+      if (state.draft.length >= quota(state)) throw new Error('Commit or undo your staged markers.')
+      if (!state.map.supply.includes(color) || supplyLeft(state, color) < 1 ||
+          state.draft.some(mark => mark.color === color)) {
+        throw new Error('Choose a different marker from the supply.')
+      }
+      if (!emptyCell(state, cell)) throw new Error('Choose an open, unoccupied square.')
+      return { ...state, draft: [...state.draft, { cell, color, player: state.active }] }
+    }
+    if (type === 'undo') return { ...state, draft: state.draft.slice(0, -1) }
+    if (type === 'commit' && state.draft.length === quota(state)) {
+      const next = { ...state, marks: state.marks.concat(state.draft), draft: [] }
+      if (state.map.supply.every(key => supplyLeft(next, key) === 0)) return proof(next, state.active, 'final', now)
+      return { ...next, active: rival(state.active), turn: state.turn + 1, deadline: now + PLACE_MS }
+    }
+    if (type === 'challenge' && state.turn > 1 && state.draft.length === 0) {
+      return proof(state, rival(state.active), 'challenge', now)
+    }
+  }
+
+  if (state.phase === 'proof') {
+    if (type === 'partner' && proofColors(state).includes(color) && endpoints(state, color).length === 1) {
+      if (!emptyCell(state, cell) || state.trail.includes(cell) ||
+          Object.values(state.routes).some(path => path.includes(cell))) {
+        throw new Error('Place the partner on a free square outside existing routes.')
+      }
+      return { ...state, partners: [...state.partners, { cell, color }] }
+    }
+    if (type === 'removePartner' && state.partners.some(mark => mark.cell === cell)) {
+      const partner = state.partners.find(mark => mark.cell === cell)
+      const routes = { ...state.routes }
+      delete routes[partner.color]
+      const oldStart = endpoints(state, partner.color).some(mark => mark.cell === state.trail[0])
+      return { ...state, routes, trail: oldStart ? [] : state.trail,
+        partners: state.partners.filter(mark => mark.cell !== cell) }
+    }
+    if (type === 'step' && Number.isInteger(cell) && cell >= 0 && cell < state.map.size ** 2) return routeStep(state, cell)
+    if (type === 'undo') return { ...state, trail: state.trail.slice(0, -1) }
+    if (type === 'clearTrail') return { ...state, trail: [] }
+    if (type === 'submit' && validProof(state)) return point(state, state.active, 'proved')
+    if (type === 'concede') return point(state, rival(state.active), 'conceded')
+  }
+  return state
+}
+
+function emptyCell(state, cell) {
+  const map = mapFor(state)
+  return Number.isInteger(cell) && cell >= 0 && cell < map.size ** 2 &&
+    cell !== map.relay && !map.blocks.includes(cell) &&
+    !state.marks.concat(state.draft, state.partners).some(mark => mark.cell === cell)
+}
+
+// Kept self-contained so the standalone HTML can run the search in a Blob worker.
+function solveProof({ size, blocks, relay, marks, minLength }) {
+  const count = size ** 2
+  const bits = Array.from({ length: count }, (_, cell) => 1n << BigInt(cell))
+  const neighbors = bits.map((_, cell) => [
+    cell % size > 0 ? cell - 1 : -1,
+    cell % size < size - 1 ? cell + 1 : -1,
+    cell >= size ? cell - size : -1,
+    cell < count - size ? cell + size : -1,
+  ].filter(next => next !== -1))
+  const unavailable = new Set([...blocks, ...marks.map(mark => mark.cell)])
+  const initialFree = bits.reduce((mask, bit, cell) => unavailable.has(cell) ? mask : mask | bit, 0n)
+  const relayBit = relay === null ? 0n : bits[relay]
+  const colors = new Map()
+  for (const { color, cell } of marks) {
+    if (!colors.has(color)) colors.set(color, [])
+    colors.get(color).push(cell)
+  }
+  const jobs = [...colors].map(([color, cells], index) => ({
+    color, id: 1 << index, start: cells[0], end: cells[1],
+    waypoint: color === 'R' ? relay : null, endpoints: cells.length,
+  }))
+  const routes = {}
+
+  function flood(start, allowed) {
+    const distance = new Int16Array(count).fill(-1)
+    const queue = [start]
+    distance[start] = 0
+    for (let i = 0; i < queue.length; i++) {
+      const cell = queue[i]
+      for (const next of neighbors[cell]) {
+        if (distance[next] !== -1 || !(allowed & bits[next])) continue
+        distance[next] = distance[cell] + 1
+        queue.push(next)
+      }
+    }
+    return { distance, reach: queue.length }
+  }
+
+  function assess(job, free) {
+    const { start, end, waypoint } = job
+    const lone = end === undefined
+    const usable = waypoint === null ? free & ~relayBit : free
+    const allowed = usable | bits[start] | (lone ? 0n : bits[end])
+    const exits = neighbors[start].filter(cell => usable & bits[cell])
+    const entries = lone ? [] : neighbors[end].filter(cell => usable & bits[cell])
+    if (!exits.length || (!lone && !entries.length)) return null
+
+    const { distance, reach } = flood(lone ? start : end, allowed)
+    if (reach < minLength || (!lone && distance[start] < 0)) return null
+    const toWaypoint = waypoint === null ? null : flood(waypoint, allowed).distance
+    if (toWaypoint && (distance[waypoint] < 0 || toWaypoint[start] < 0)) return null
+    const shortest = toWaypoint ? toWaypoint[start] + distance[waypoint] + 1 : distance[start] + 1
+    let min = Math.max(minLength, shortest)
+    if (!lone && (min - shortest) % 2) min++
+    if (min > reach) return null
+
+    // Prefer a pair with fewer entrances or little room to detour.
+    const priority = exits.length * (lone ? 4 : entries.length) + (lone ? 8 : 0) + (reach - min) / count
+    const forced = (exits.length === 1 ? bits[exits[0]] : 0n) |
+      (entries.length === 1 ? bits[entries[0]] : 0n)
+    return { job, lone, allowed, distance, toWaypoint, min, reach, priority, forced }
+  }
+
+  function search(pending, free, freeCount, detour, dead) {
+    if (!pending) return true
+    const key = `${pending}:${free.toString(36)}`
+    if (dead.has(key)) return false
+
+    let best = null
+    let required = 0
+    let forced = 0n
+    for (const job of jobs) {
+      if (!(pending & job.id)) continue
+      const options = assess(job, free)
+      if (!options || (options.forced & forced)) return false
+      forced |= options.forced
+      required += options.min - job.endpoints
+      if (!best || options.priority < best.priority) best = options
+    }
+    if (required > freeCount) return false
+
+    const { job, lone, min, reach, allowed, distance, toWaypoint } = best
+    const { color, start, end, waypoint } = job
+    const path = [start]
+    const usable = allowed & ~(forced & ~best.forced)
+    const max = lone ? min : Math.min(reach, min + freeCount - required, min + detour)
+    const considered = new Set()
+
+    function trace(cell, used, left, visitedWaypoint) {
+      if (cell === end && left !== 0) return false
+      if (!lone && !visitedWaypoint) {
+        if (toWaypoint[cell] < 0 || toWaypoint[cell] + distance[waypoint] > left) return false
+      } else if (!lone && (distance[cell] < 0 || distance[cell] > left)) return false
+      if (!left) {
+        if (!lone && (cell !== end || !visitedWaypoint)) return false
+        const consumed = used & free
+        if (considered.has(consumed)) return false
+        if (considered.size < 20_000) considered.add(consumed)
+        if (!search(pending ^ job.id, free ^ consumed, freeCount - path.length + job.endpoints, detour, dead)) {
+          return false
+        }
+        routes[color] = path.slice()
+        return true
+      }
+      for (const next of neighbors[cell]) {
+        const bit = bits[next]
+        if (!(usable & bit) || (used & bit)) continue
+        path.push(next)
+        if (trace(next, used | bit, left - 1, visitedWaypoint || next === waypoint)) return true
+        path.pop()
+      }
+      return false
+    }
+
+    for (let length = min; length <= max; length += 2) {
+      if (trace(start, bits[start], length - 1, waypoint === null)) return true
+    }
+    if (dead.size < 65_000) dead.add(key)
+    return false
+  }
+
+  // Try short routes first, then exhaust longer alternatives before reporting impossibility.
+  for (const detour of [2, 6, Infinity]) {
+    if (search((1 << jobs.length) - 1, initialFree, count - unavailable.size, detour, new Set())) return routes
+  }
+  return null
+}
+
+
+const $ = id => document.getElementById(id)
+const players = ['Player 1', 'Player 2']
+const playerColors = ['#d6f982', '#8cddec']
+const board = $('board')
+const canvas = $('lines')
+const dialog = $('dialog')
+const columnName = index => String.fromCharCode(65 + index)
+const cellName = (cell, size) => `${columnName(cell % size)}${Math.floor(cell / size) + 1}`
+const colorName = color => COLORS[color][0]
+let game = roundState()
+let selected = null
+let messageTimer
+let gesture
+let suppressClick = false
+let secondaryKey = ''
+let reveal = { status: 'idle' }
+let searchTask = null
+let cells = []
+
+function resizeBoard(size) {
+  if (cells.length === size ** 2) return
+  cells = Array.from({ length: size ** 2 }, (_, cell) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.dataset.cell = cell
+    button.tabIndex = cell === 0 ? 0 : -1
+    return button
+  })
+  $('frame').style.setProperty('--size', size)
+  $('column-labels').innerHTML = Array.from({ length: size }, (_, index) => `<span>${columnName(index)}</span>`).join('')
+  $('row-labels').innerHTML = Array.from({ length: size }, (_, index) => `<span>${index + 1}</span>`).join('')
+  board.setAttribute('aria-label', `${size} by ${size} routing grid`)
+  board.replaceChildren(...cells)
+}
+
+const chips = new Map(Object.keys(COLORS).map(color => {
+  const chip = document.createElement('button')
+  chip.type = 'button'
+  chip.className = 'chip'
+  chip.style.setProperty('--piece', COLORS[color][1])
+  chip.innerHTML = `<span class="swatch" aria-hidden="true">${color}</span><span class="chip-count" aria-hidden="true"></span>`
+  chip.addEventListener('click', () => chooseColor(color))
+  $('tray').append(chip)
+  return [color, chip]
+}))
+
+function say(message = '', error = false) {
+  clearTimeout(messageTimer)
+  $('status').textContent = message
+  $('status').classList.toggle('error', error)
+  if (message) messageTimer = setTimeout(say, error ? 4500 : 3200)
+}
+
+function dispatch(type, data = {}, quiet = false) {
+  const previous = game
+  try {
+    game = move(game, { type, ...data })
+  } catch (error) {
+    if (!quiet) say(error.message, true)
+    return false
+  }
+  if (game === previous) return false
+  const changedTurn = previous.phase !== game.phase || previous.turn !== game.turn
+  if (previous.outcome && previous.outcome !== game.outcome) {
+    stopSearch()
+    reveal = { status: 'idle' }
+  }
+  if (changedTurn || ['stage', 'partner', 'undo'].includes(type)) selected = null
+  if (changedTurn && dialog.open && dialog.dataset.confirm === 'true') dialog.close()
+  if (changedTurn || !quiet) say()
+  render()
+  if (changedTurn) {
+    if (game.outcome) say(`${players[game.outcome.winner]} wins the ${game.phase === 'matchOver' ? 'match' : 'round'}.`)
+    else if (game.phase === 'place') say(`${players[game.active]} to place ${quota(game)}.`)
+    else if (game.phase === 'proof') say(`${players[game.active]} has five minutes to prove the board.`)
+    if (['conceded', 'proofTimeout'].includes(game.outcome?.reason)) findProof()
+  }
+  return true
+}
+
+function chooseColor(color) {
+  if (chips.get(color).getAttribute('aria-disabled') === 'true') return
+  if (dispatch('tick')) return
+  const previous = selected
+  selected = null
+  if (game.phase === 'proof' && endpoints(game, color).length === 2) {
+    if (game.trail.length) dispatch('clearTrail')
+    dispatch('step', { cell: endpoints(game, color)[0].cell })
+    return
+  }
+  if (previous !== color) selected = color
+  say()
+  render()
+}
+
+function activateCell(cell) {
+  if (game.phase === 'place') {
+    if (!selected) {
+      say(game.draft.length === quota(game) ? 'Commit your staged markers to finish the turn.' : 'Select a marker from the supply first.', true)
+      return
+    }
+    dispatch('stage', { cell, color: selected })
+  } else if (game.phase === 'proof') {
+    if (selected) dispatch('partner', { cell, color: selected })
+    else dispatch('step', { cell })
+  }
+}
+
+function renderBoard() {
+  const map = mapFor(game)
+  const { size } = map
+  const solutionShown = reveal.status === 'found' && reveal.visible
+  const partners = solutionShown ? reveal.partners : game.partners
+  const marks = new Map(game.marks.concat(game.draft, partners).map(mark => [mark.cell, mark]))
+  const routeCells = new Map(Object.entries(solutionShown ? reveal.routes : game.routes).flatMap(([color, path]) =>
+    path.map(cell => [cell, color])))
+  resizeBoard(size)
+  board.classList.toggle('is-proof', game.phase === 'proof')
+  $('map-name').textContent = map.name
+  $('map-size').textContent = `${size} × ${size} GRID`
+  $('board-label').innerHTML = `<i aria-hidden="true"></i> ${solutionShown ? 'Revealed proof' : {
+    ready: game.marks.length ? 'Route preview' : 'Empty board', place: 'Placement', proof: 'Route proof',
+    roundOver: 'Round complete', matchOver: 'Match complete',
+  }[game.phase]}`
+  $('relay-note').hidden = map.relay === null
+  $('relay-legend').hidden = map.relay === null
+  $('fixed-legend').hidden = !game.marks.some(mark => mark.fixed)
+  $('closed-legend').hidden = map.blocks.length === 0
+  $('partner-legend').hidden = partners.length === 0
+
+  for (const [cell, button] of cells.entries()) {
+    const mark = marks.get(cell)
+    const blocked = map.blocks.includes(cell)
+    const relay = cell === map.relay
+    const kind = mark?.fixed ? 'fixed' : partners.includes(mark) ? 'partner'
+      : game.draft.includes(mark) ? 'draft' : ''
+    const origin = game.trail[0] === cell
+    const active = (game.phase === 'place' && !mark && !relay && !blocked) || (game.phase === 'proof' && !blocked)
+    button.className = [
+      'cell', (cell + Math.floor(cell / size)) % 2 ? 'alternate' : '', blocked ? 'is-closed' : '',
+      relay ? 'is-relay' : '', mark ? 'has-marker' : '',
+    ].filter(Boolean).join(' ')
+    const routeColor = routeCells.get(cell)
+    const description = blocked ? 'closed square' : relay ? 'lime relay' :
+      mark ? `${kind ? kind + ' ' : ''}${colorName(mark.color)} ${mark.color} marker`
+        : routeColor ? `${colorName(routeColor)} route`
+          : game.trail.includes(cell) ? 'draft route' : 'open square'
+    button.setAttribute('aria-label', `${cellName(cell, size)}, ${description}`)
+    button.setAttribute('aria-disabled', String(!active))
+    const contents = mark
+      ? `<span aria-hidden="true" class="marker ${kind}${origin ? ' origin' : ''}" style="--piece:${COLORS[mark.color][1]}">${mark.color}</span>`
+      : relay ? '<span class="relay-mark" aria-hidden="true"></span>' : ''
+    if (button.dataset.contents !== contents) {
+      button.innerHTML = contents
+      button.dataset.contents = contents
+    }
+  }
+  paintRoutes()
+}
+
+function paintRoutes() {
+  const { width, height } = canvas.getBoundingClientRect()
+  const scale = window.devicePixelRatio || 1
+  const pixelWidth = Math.round(width * scale)
+  const pixelHeight = Math.round(height * scale)
+  if (!pixelWidth || !pixelHeight) return
+  if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+    canvas.width = pixelWidth
+    canvas.height = pixelHeight
+  }
+  const ctx = canvas.getContext('2d')
+  ctx.clearRect(0, 0, pixelWidth, pixelHeight)
+  const { size, guides } = mapFor(game)
+  const w = pixelWidth / size
+  const h = pixelHeight / size
+  const ready = game.phase === 'ready'
+  const lines = Object.entries(ready ? guides : reveal.visible ? reveal.routes : game.routes)
+  if (game.trail.length > 1) {
+    const start = game.marks.concat(game.partners).find(mark => mark.cell === game.trail[0])
+    lines.push([start.color, game.trail, true])
+  }
+  for (const [color, route, draft] of lines) {
+    ctx.beginPath()
+    route.forEach((cell, index) => {
+      const x = (cell % size + .5) * w
+      const y = (Math.floor(cell / size) + .5) * h
+      if (index === 0) ctx.moveTo(x, y)
+      else ctx.lineTo(x, y)
+    })
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    ctx.lineWidth = w * (draft ? .16 : .21)
+    ctx.setLineDash(draft ? [w * .16, w * .13] : [])
+    ctx.strokeStyle = COLORS[color][1]
+    ctx.shadowColor = COLORS[color][1] + '77'
+    ctx.shadowBlur = w * .22
+    ctx.globalAlpha = ready ? .87 : 1
+    ctx.stroke()
+    ctx.shadowBlur = 0
+  }
+}
+
+function renderScore() {
+  $('round-counter').textContent = `Round ${game.round + 1}/3`
+  $('scorecard').innerHTML = players.map((name, index) => {
+    const turn = game.deadline !== null && game.active === index
+    const won = game.outcome?.winner === index
+    const label = turn ? game.phase === 'proof' ? 'Proving' : 'Placing'
+      : won ? game.phase === 'matchOver' ? 'Match winner' : 'Round winner'
+      : game.phase === 'ready' && game.starter === index ? 'Opens next' : 'Round wins'
+    return `<div class="player${turn || won ? ' is-active' : ''}" style="--player:${playerColors[index]}">
+      <span class="player-icon" aria-hidden="true">${index === 0 ? '◆' : '■'}</span>
+      <div><div class="player-name">${name}</div><div class="player-state">${label}</div></div>
+      <span class="player-score" aria-label="${game.scores[index]} round wins">${game.scores[index]}</span>
+    </div>`
+  }).join('')
+}
+
+function renderTray() {
+  const isProof = game.phase === 'proof'
+  const { supply } = mapFor(game)
+  const colors = isProof ? proofColors(game) : supply
+  $('tray-section').hidden = !!game.outcome
+  $('tray-label').textContent = isProof ? 'Proof routes' : 'Marker supply'
+  $('tray-label').toggleAttribute('data-proof', isProof)
+  $('tray-count').textContent = isProof ? `${Object.keys(game.routes).length}/${colors.length} routed`
+    : `${supply.reduce((total, color) => total + supplyLeft(game, color), 0)} left`
+  $('tray-help').textContent = isProof
+    ? selected ? `Tap an open square for the temporary ${selected} marker.`
+      : 'Add missing partners, then tap or drag between matching markers.'
+    : game.phase === 'ready' ? 'Two markers of each color are shared by both players.'
+      : selected ? `${colorName(selected)} ${selected} selected. Choose an open square.`
+        : 'Select a marker, then choose an open square.'
+
+  for (const [color, chip] of chips) {
+    chip.hidden = !colors.includes(color)
+    if (chip.hidden) continue
+    const remaining = isProof ? 0 : supplyLeft(game, color)
+    const unavailable = !isProof && (game.phase !== 'place' || remaining < 1 ||
+      game.draft.length >= quota(game) || game.draft.some(mark => mark.color === color))
+    const routed = !!game.routes[color]
+    const needsPartner = isProof && endpoints(game, color).length === 1
+    chip.classList.toggle('selected', selected === color)
+    chip.classList.toggle('spent', !isProof && remaining === 0)
+    chip.classList.toggle('unavailable', unavailable && game.phase === 'place')
+    chip.setAttribute('aria-disabled', String(unavailable))
+    chip.setAttribute('aria-pressed', String(selected === color))
+    chip.setAttribute('aria-label', `${colorName(color)} ${color}, ${isProof
+      ? routed ? 'redraw route' : needsPartner ? 'place temporary partner' : 'start route'
+      : `${remaining} remaining`}`)
+    const status = chip.querySelector('.chip-count')
+    if (isProof) status.textContent = routed ? '✓' : needsPartner ? '+ mate' : 'route'
+    else status.innerHTML = `<i class="${remaining >= 1 ? 'available' : ''}"></i><i class="${remaining === 2 ? 'available' : ''}"></i>`
+  }
+}
+
+function renderPanel() {
+  const { phase, turn, active, outcome, draft, trail } = game
+  const inProof = phase === 'proof'
+  const inPlace = phase === 'place'
+  let title, label, hint, action
+  const secondary = []
+  if (phase === 'ready') {
+    label = 'Round setup'
+    title = game.starter === null ? 'Who goes first?' : `${players[game.starter]} opens`
+    hint = game.starter === null ? 'Toss a coin to pick the opening player.' : 'The opening player places one marker.'
+    action = game.starter === null ? 'Toss coin' : 'Start round'
+  } else if (inPlace) {
+    label = 'Placement'
+    title = `${players[active]}’s turn`
+    hint = quota(game) === 1 ? 'Place one marker.' : 'Place two markers of different colors.'
+    action = `Commit ${draft.length}/${quota(game)}`
+    if (draft.length) secondary.push(['undo', 'Undo placement'])
+    if (turn > 1 && !draft.length) secondary.push(['challenge', 'Challenge board'])
+  } else if (inProof) {
+    label = game.proofType === 'final' ? 'Final proof' : 'Challenge'
+    title = `${players[active]} must prove it`
+    hint = trail.length ? `Tracing a route · ${trail.length} ${trail.length === 1 ? 'square' : 'squares'}`
+      : 'Connect every pair, including temporary partners.'
+    action = 'Submit proof'
+    if (trail.length) {
+      secondary.push(['undo', 'Undo last step'], ['clearTrail', 'Cancel current route'])
+      const start = game.marks.concat(game.partners).find(mark => mark.cell === trail[0])
+      const partner = game.partners.find(mark => mark.color === start.color)
+      if (partner) secondary.push([`remove:${partner.cell}`, `Remove ${partner.color} partner`])
+    }
+    secondary.push(['concede', 'Concede proof'])
+  } else {
+    label = phase === 'matchOver' ? 'Match complete' : 'Round complete'
+    title = `${players[outcome.winner]} wins`
+    hint = {
+      proved: 'Every pair has a valid route.',
+      placementTimeout: 'The other player ran out of placement time.',
+      proofTimeout: 'The other player ran out of proof time.',
+      conceded: 'The other player conceded the proof.',
+    }[outcome.reason]
+    action = phase === 'matchOver' ? 'Play again' : 'Next round'
+  }
+
+  $('phase-label').textContent = label
+  $('turn-label').textContent = inPlace ? `Turn ${turn}` : ''
+  $('turn-title').textContent = title
+  $('turn-hint').textContent = hint
+  $('clock-caption').textContent = inProof ? 'Proof clock' : 'Turn clock'
+  $('clock-block').hidden = !!outcome
+  $('primary').textContent = action
+  $('primary').disabled = (inPlace && draft.length !== quota(game)) || (inProof && !validProof(game))
+  $('map-setup').hidden = phase !== 'ready' || game.round !== 0
+
+  const key = JSON.stringify(secondary)
+  if (key !== secondaryKey) {
+    $('secondary').innerHTML = secondary.map(([id, label]) =>
+      `<button class="quiet" type="button" data-action="${id}">${label}</button>`).join('')
+    secondaryKey = key
+  }
+  paintClock()
+}
+
+function paintClock() {
+  const duration = game.phase === 'proof' ? PROOF_MS : PLACE_MS
+  const left = game.deadline === null ? duration : Math.max(0, game.deadline - Date.now())
+  const seconds = Math.ceil(left / 1000)
+  const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+  if ($('clock').textContent !== time) {
+    $('clock').textContent = time
+    $('mobile-clock').textContent = time
+  }
+  $('mobile-clock').hidden = game.deadline === null
+  $('time-fill').style.transform = `scaleX(${left / duration})`
+  $('clock-block').classList.toggle('urgent', seconds <= 20)
+}
+
+function render() {
+  renderScore()
+  renderBoard()
+  renderPanel()
+  renderTray()
+  renderReveal()
+}
+
+function renderReveal() {
+  const panel = $('reveal-panel')
+  panel.hidden = !game.outcome || game.outcome.reason === 'proved' || !game.marks.length
+  if (panel.hidden) return
+  const { status, visible, partners } = reveal
+  const messages = {
+    idle: 'Check whether the committed markers can all be connected.',
+    searching: 'Searching the board for a valid proof…',
+    found: partners?.length
+      ? 'A valid proof exists. Dashed markers are temporary partners.'
+      : 'A valid proof exists for this board.',
+    impossible: 'Every route combination was checked. This board has no valid proof.',
+    stopped: 'Search stopped. The board has not been resolved.',
+    error: 'The proof search could not run in this browser.',
+  }
+  $('reveal-status').textContent = messages[status]
+  const button = $('reveal-action')
+  button.hidden = status === 'impossible'
+  button.textContent = {
+    idle: 'Find a proof', searching: 'Stop search', found: visible ? 'Hide proof' : 'Show proof',
+    stopped: 'Search again', error: 'Retry search',
+  }[status] ?? ''
+}
+
+function stopSearch() {
+  if (!searchTask) return
+  searchTask.worker.terminate()
+  URL.revokeObjectURL(searchTask.url)
+  searchTask = null
+}
+
+function findProof() {
+  if (!game.outcome || game.outcome.reason === 'proved' || searchTask) return
+  const { size, blocks, relay } = mapFor(game)
+  const marks = game.marks
+  let url
+  try {
+    const workerCode = `${solveProof.toString()}\nself.onmessage = ({data}) => self.postMessage(solveProof(data))`
+    url = URL.createObjectURL(new Blob([workerCode], { type: 'text/javascript' }))
+    const worker = new Worker(url)
+    searchTask = { worker, url }
+    reveal = { status: 'searching' }
+    renderReveal()
+    worker.onmessage = ({ data: routes }) => {
+      if (searchTask?.worker !== worker) return
+      stopSearch()
+      if (routes) {
+        const partners = proofColors(game).flatMap(color => marks.filter(mark => mark.color === color).length === 1
+          ? [{ color, cell: routes[color].at(-1) }] : [])
+        reveal = { status: 'found', visible: true, routes, partners }
+      } else {
+        reveal = { status: 'impossible' }
+      }
+      renderBoard()
+      renderReveal()
+    }
+    worker.onerror = event => {
+      if (searchTask?.worker !== worker) return
+      event.preventDefault()
+      stopSearch()
+      reveal = { status: 'error' }
+      renderReveal()
+    }
+    worker.postMessage({ size, blocks, relay, marks, minLength: MIN_PATH })
+  } catch {
+    if (searchTask) stopSearch()
+    else if (url) URL.revokeObjectURL(url)
+    reveal = { status: 'error' }
+    renderReveal()
+  }
+}
+
+function showMapSetup() {
+  const mapCards = MAPS.map((map, index) => {
+    const tiles = Array.from({ length: map.size ** 2 }, (_, cell) => map.blocks.includes(cell)
+      ? '<i class="mini-closed"></i>' : '<i></i>').join('')
+    return `<label class="map-choice">
+      <input type="radio" name="opening-map" value="${index}" ${game.setup.mapIndex === index ? 'checked' : ''}>
+      <span class="mini-map" aria-hidden="true" style="--size:${map.size}">${tiles}</span>
+      <span><b>${map.name}</b><small>${map.size} × ${map.size}</small></span>
+    </label>`
+  }).join('')
+  const options = Object.entries(FIXED_OPTIONS).map(([value, label]) =>
+    `<option value="${value}" ${game.setup.fixed === value ? 'selected' : ''}>${label}</option>`).join('')
+
+  function readSetup() {
+    return {
+      mapIndex: Number(dialog.querySelector('[name="opening-map"]:checked').value),
+      relay: $('relay-setting').checked, fixed: $('fixed-setting').value,
+    }
+  }
+  openDialog('Maps & rules', `
+    <fieldset class="map-library" aria-describedby="map-description">
+      <legend>Opening map <span>${MAPS.length} layouts</span></legend>
+      <div class="map-gallery">${mapCards}</div>
+    </fieldset>
+    <p class="map-description" id="map-description"></p>
+    <div class="rule-settings">
+      <label class="relay-setting">
+        <input type="checkbox" id="relay-setting" ${game.setup.relay ? 'checked' : ''}>
+        <span><b>Relay</b><small>Add the lime R pair and a square its route must use.</small></span>
+      </label>
+      <label class="fixed-setting"><b>Fixed X and Y markers</b>
+        <select id="fixed-setting">${options}</select>
+      </label>
+    </div>
+    <p class="settings-summary" id="settings-summary"></p>
+    <p class="settings-rotation">Later rounds use the next maps in this list.</p>`,
+  { label: 'Apply settings', action: () => dispatch('setup', { setup: readSetup() }) })
+  const preview = () => {
+    const map = configureMap(readSetup())
+    $('map-description').textContent = map.description
+    const fixed = { none: 'No fixed X or Y pairs', x: 'Fixed X pair', y: 'Fixed Y pair', xy: 'Fixed X and Y pairs' }[map.fixed]
+    $('settings-summary').textContent = `${fixed} · ${map.supply.length} playable pairs`
+  }
+  $('dialog-body').onchange = preview
+  preview()
+}
+
+function openDialog(title, body, confirmation) {
+  $('dialog-title').textContent = title
+  $('dialog-body').innerHTML = body
+  $('dialog-body').onchange = null
+  $('dialog-actions').innerHTML = confirmation
+    ? `<button class="quiet" type="button" value="cancel">Cancel</button><button class="primary-button" type="button" value="confirm">${confirmation.label}</button>`
+    : '<button class="primary-button" type="button" value="cancel">Got it</button>'
+  $('dialog-actions').onclick = event => {
+    if (!(event.target instanceof HTMLButtonElement)) return
+    dialog.close()
+    if (event.target.value === 'confirm') confirmation.action()
+  }
+  dialog.dataset.confirm = String(!!confirmation)
+  dialog.classList.toggle('map-dialog', title === 'Maps & rules')
+  dialog.showModal()
+}
+
+$('open-rules').addEventListener('click', () => openDialog('How to play', `<ol>
+  <li><strong>Take turns placing markers.</strong> A coin toss decides the first opener. Place one marker on the opening turn, then two of different colors on each turn. If the supply has only one color left, place one. You have three minutes to commit a turn.</li>
+  <li><strong>Challenge a board you think is impossible.</strong> Before staging markers, you can challenge the other player’s last move. The last placement also triggers a proof.</li>
+  <li><strong>Prove it in five minutes.</strong> Add a temporary mate for each lone marker, then tap or drag from each marker to its match. Paths use at least six squares, including both ends. Keep routes separate and go around closed squares. When the relay is on, the lime R path must use it.</li>
+  <li><strong>Win two rounds.</strong> A valid proof wins the round. If the defender concedes or either clock runs out, the other player wins the round. Openers alternate after round one.</li>
+</ol>`))
+$('close-dialog').addEventListener('click', () => dialog.close())
+$('map-setup').addEventListener('click', showMapSetup)
+$('reveal-action').addEventListener('click', () => {
+  if (reveal.status === 'searching') {
+    stopSearch()
+    reveal = { status: 'stopped' }
+  } else if (reveal.status === 'found') {
+    reveal.visible = !reveal.visible
+    renderBoard()
+  } else {
+    findProof()
+  }
+  renderReveal()
+})
+$('reset').addEventListener('click', () => {
+  if (game.phase === 'ready' && game.round === 0) return
+  openDialog('Reset match?', '<p>The board and both scores will start over.</p>', {
+    label: 'Reset match', action: () => dispatch('reset'),
+  })
+})
+$('primary').addEventListener('click', () => {
+  if (game.phase === 'ready') dispatch('start', { player: Math.random() < .5 ? 0 : 1 })
+  else dispatch({ place: 'commit', proof: 'submit', roundOver: 'next', matchOver: 'reset' }[game.phase])
+})
+$('secondary').addEventListener('click', event => {
+  const action = event.target.closest('button')?.dataset.action
+  if (!action) return
+  if (action === 'challenge') {
+    openDialog('Challenge this board?', `<p>${players[1 - game.active]} will have five minutes to prove the routes. The proof decides who wins the round.</p>`, {
+      label: 'Challenge', action: () => dispatch('challenge'),
+    })
+  } else if (action === 'concede') {
+    openDialog('Concede the proof?', `<p>${players[1 - game.active]} will win the round.</p>`, {
+      label: 'Concede', action: () => dispatch('concede'),
+    })
+  } else if (action.startsWith('remove:')) dispatch('removePartner', { cell: Number(action.slice(7)) })
+  else dispatch(action)
+})
+
+board.addEventListener('click', event => {
+  const button = event.target.closest('.cell')
+  if (suppressClick && event.detail) {
+    suppressClick = false
+    return
+  }
+  if (button) activateCell(Number(button.dataset.cell))
+})
+board.addEventListener('focusin', event => {
+  const button = event.target.closest('.cell')
+  if (!button) return
+  board.querySelector('[tabindex="0"]')?.setAttribute('tabindex', '-1')
+  button.tabIndex = 0
+})
+board.addEventListener('keydown', event => {
+  const button = event.target.closest('.cell')
+  if (!button) return
+  const index = Number(button.dataset.cell)
+  const { size } = mapFor(game)
+  if (event.key === 'Escape' && game.phase === 'proof') {
+    if (selected) {
+      selected = null
+      renderTray()
+    } else dispatch('clearTrail')
+    return
+  }
+  if (event.key === 'Delete' && game.phase === 'proof') {
+    dispatch('removePartner', { cell: index })
+    return
+  }
+  const steps = {
+    ArrowLeft: index % size ? -1 : 0, ArrowRight: index % size < size - 1 ? 1 : 0,
+    ArrowUp: index >= size ? -size : 0, ArrowDown: index < size * (size - 1) ? size : 0,
+  }
+  if (!(event.key in steps)) return
+  event.preventDefault()
+  cells[index + steps[event.key]].focus()
+})
+board.addEventListener('pointerdown', event => {
+  suppressClick = false
+  if (game.phase !== 'proof' || selected || event.button !== 0 || !event.isPrimary) return
+  const button = event.target.closest('.cell')
+  if (!button) return
+  const cell = Number(button.dataset.cell)
+  const start = game.marks.concat(game.partners).find(mark => mark.cell === cell)
+  const canStart = game.trail.length ? game.trail.at(-1) === cell : start && endpoints(game, start.color).length === 2
+  if (canStart) gesture = { id: event.pointerId, start: cell, drawing: false }
+})
+board.addEventListener('pointermove', event => {
+  if (!gesture || event.pointerId !== gesture.id || game.phase !== 'proof') return
+  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.cell')
+  if (!target || !board.contains(target)) return
+  const cell = Number(target.dataset.cell)
+  if (!gesture.drawing) {
+    if (gesture.start === cell) return
+    if (!game.trail.length && !dispatch('step', { cell: gesture.start }, true)) return
+    if (game.phase !== 'proof') return
+    gesture.drawing = true
+    board.setPointerCapture(event.pointerId)
+  }
+  if (!game.trail.length) return
+  const tail = game.trail.at(-1)
+  const { size } = mapFor(game)
+  if (tail === cell) return
+  const sameRow = Math.floor(cell / size) === Math.floor(tail / size)
+  const sameColumn = cell % size === tail % size
+  if (!sameRow && !sameColumn) return
+  const step = Math.sign(cell - tail) * (sameRow ? 1 : size)
+  for (let point = tail + step; point !== cell + step; point += step) {
+    if (!dispatch('step', { cell: point }, point !== cell) || !game.trail.length) break
+  }
+})
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  window.addEventListener(type, event => {
+    if (gesture?.id !== event.pointerId) return
+    suppressClick = gesture.drawing
+    gesture = null
+  })
+}
+
+new ResizeObserver(paintRoutes).observe(canvas)
+setInterval(() => {
+  if (game.deadline !== null && Date.now() >= game.deadline) dispatch('tick')
+  else if (game.deadline !== null) paintClock()
+}, 180)
+render()
+</script>
+</body>
+</html>

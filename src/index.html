@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101713">
+  <meta name="description" content="A two-player strategy game of marker placement, route proofs, and challenges.">
+  <title>Wayline — A routing duel</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="wordmark"><span class="brand-icon" aria-hidden="true"><i></i></span> WAYLINE</div>
+      <nav aria-label="Game controls">
+        <button class="quiet" id="open-rules" type="button"><span class="question-icon" aria-hidden="true">?</span> How to play</button>
+        <button class="quiet reset-button" id="reset" type="button"><span aria-hidden="true">↻</span> Reset match</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><i></i> TWO-PLAYER STRATEGY GAME</p>
+        <h1>Wayline<span>.</span></h1>
+        <p>Place markers, challenge your rival, and prove every pair can connect.</p>
+      </div>
+      <div class="match-format"><span>LOCAL PLAY</span><strong>Best of three</strong></div>
+    </div>
+
+    <div class="arena">
+      <aside class="match">
+        <div class="section-label"><h2>Match score</h2><div class="round-status"><span id="round-counter"></span><span id="mobile-clock" aria-hidden="true" hidden></span></div></div>
+        <div class="scorecard" id="scorecard"></div>
+        <section class="field-notes">
+          <div class="section-label"><h2>Route rules</h2></div>
+          <ul>
+            <li><span class="note-icon" aria-hidden="true">06</span><span><b>Six squares minimum</b><br>Count both markers.</span></li>
+            <li><span class="note-icon" aria-hidden="true">└</span><span><b>Keep routes separate</b><br>Move horizontally or vertically.</span></li>
+            <li id="relay-note"><span class="note-icon lime" aria-hidden="true">◆</span><span><b>Use the relay</b><br>The lime R route must pass through the relay square.</span></li>
+          </ul>
+        </section>
+      </aside>
+
+      <section class="field" aria-labelledby="map-name">
+        <header class="board-header">
+          <div><p class="eyebrow" id="map-size"></p><h2 id="map-name">Switchyard</h2></div>
+          <span id="board-label" class="board-label"><i></i> Route preview</span>
+        </header>
+        <div class="frame" id="frame">
+          <i class="corner nw"></i><i class="corner ne"></i><i class="corner sw"></i><i class="corner se"></i>
+          <div class="column-labels" id="column-labels" aria-hidden="true"></div>
+          <div class="row-labels" id="row-labels" aria-hidden="true"></div>
+          <canvas class="line-layer" id="lines" aria-hidden="true"></canvas>
+          <div id="board" role="group" aria-label="Routing grid"></div>
+        </div>
+        <div class="legend" aria-label="Grid legend">
+          <span id="fixed-legend"><i class="legend-end"></i> Fixed marker</span>
+          <span id="relay-legend"><i class="legend-relay"></i> Relay</span>
+          <span id="closed-legend"><i class="legend-closed"></i> Closed square</span>
+          <span id="partner-legend" hidden><i class="legend-partner"></i> Temporary partner</span>
+        </div>
+      </section>
+
+      <aside class="controls" aria-label="Turn controls">
+        <div class="turn-panel">
+          <div class="section-label"><h2 id="phase-label">Round setup</h2><span id="turn-label"></span></div>
+          <div class="turn-title" id="turn-title">Who goes first?</div>
+          <p class="turn-hint" id="turn-hint"></p>
+          <div class="clock-block" id="clock-block">
+            <div class="clock-caption" id="clock-caption"></div>
+            <div id="clock" role="timer" aria-labelledby="clock-caption"></div>
+            <div class="time-track" aria-hidden="true"><div id="time-fill"></div></div>
+          </div>
+          <button id="primary" class="primary-button" type="button">Toss coin</button>
+          <button id="map-setup" class="quiet map-setup" type="button">Maps &amp; rules</button>
+        </div>
+
+        <section id="reveal-panel" class="reveal-panel" aria-label="Proof review" hidden>
+          <h2>Proof review</h2>
+          <p id="reveal-status" role="status"></p>
+          <button id="reveal-action" class="quiet" type="button"></button>
+        </section>
+
+        <section id="tray-section">
+          <div class="section-label"><h2 id="tray-label">Marker supply</h2><span id="tray-count"></span></div>
+          <div id="tray" class="tray" aria-label="Markers"></div>
+          <p id="tray-help" class="tray-help"></p>
+        </section>
+        <div id="secondary"></div>
+      </aside>
+
+      <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
+    </div>
+  </main>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button class="quiet close-button" id="close-dialog" type="button" aria-label="Close">×</button></div>
+    <div id="dialog-body"></div>
+    <div class="dialog-actions" id="dialog-actions"></div>
+  </dialog>
+</body>
+</html>
